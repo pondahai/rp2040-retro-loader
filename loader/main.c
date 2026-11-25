@@ -14,7 +14,6 @@
  */
 #include <string.h>
 #include "pico/stdlib.h"
-#include "pico/bootrom.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/structs/timer.h"
 #include "boot_map.h"
@@ -337,19 +336,6 @@ int main(void)
     buttons_init();
 
     /*
-     * 逃生口: 開機時按住 SELECT 就直接進 BOOTSEL。
-     *
-     * 載入器沒有 USB(stdio 為了省空間關掉了),所以 picotool 沒有 reset
-     * interface 可以用 —— 一旦燒進去,唯一能重燒的方法就是實體 BOOTSEL
-     * 按鈕。有些機殼按不到那顆按鈕,那就等於磚了。
-     *
-     * 放在最前面是刻意的: LCD、SD 都還沒初始化,就算它們壞掉也救得回來。
-     */
-    if (!gpio_get(BTN_PIN_SELECT)) {
-        reset_usb_boot(0, 0);
-    }
-
-    /*
      * 軟重置直接穿透給專題,不顯示選單、不重燒。
      *
      * 為什麼需要這個: 有些專題用「重置晶片」來切換自己的狀態。infones 就是
@@ -379,13 +365,13 @@ int main(void)
         watchdog_hw->scratch[RETRO_MSG_SCRATCH] = 0;
     }
 
-    if (!want_menu && watchdog_hw->reason && app_present() && gpio_get(BTN_PIN_B)) {
+    if (!want_menu && watchdog_hw->reason && app_present()) {
         launch_app();
     }
 
     /*
-     * 走到這裡就一定會顯示選單。如果這次開機是 watchdog 重置造成的(按住 B、
-     * 或專題要求回選單),reason 仍然非 0 而且清不掉,之後從選單選的專題會讀到
+     * 走到這裡就一定會顯示選單。如果這次開機是 watchdog 重置造成的(專題要求
+     * 回選單),reason 仍然非 0 而且清不掉,之後從選單選的專題會讀到
      * 它。把 scratch[4] 清掉,讓用 watchdog_enable_caused_reboot() 判斷「是不是
      * 我自己重置的」的專題(infones)得到 false —— pico-sdk 的 watchdog_enable()
      * 會在 scratch[4] 寫魔術數字,這個函式就是靠它分辨。

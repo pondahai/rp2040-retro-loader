@@ -320,13 +320,8 @@ python tools/merge_uf2.py build/trampoline.uf2 doom_fw.uf2 doom_wad.uf2 -o DOOM.
 | UP / DOWN | 移動光棒（長按會重複） |
 | A / START | 燒錄並執行 |
 | B | 重新掃描 SD 卡 |
-| **開機時按住 SELECT** | **直接進 BOOTSEL** |
 
-最後一項是逃生口，很重要：載入器沒有 USB（stdio 為了省 16KB 預算關掉了），
-所以 `picotool` 沒有 reset interface 可用——一旦燒進去，本來只能靠實體
-BOOTSEL 按鈕才能重燒，機殼按不到那顆按鈕的話就等於磚了。
-
-這個檢查放在 `main()` 最前面，LCD 和 SD 都還沒初始化，所以就算它們壞掉也救得回來。
+要重燒載入器，直接按 Pico 主板上的實體 BOOTSEL 按鈕再接 USB。
 
 執行之後要回選單只能重開機——載入器交棒後就不存在了，它的 RAM 已經被專題拿去用。
 
@@ -337,7 +332,6 @@ BOOTSEL 按鈕才能重燒，機殼按不到那顆按鈕的話就等於磚了。
 | 冷開機（上電） | 0 | 顯示選單 |
 | 按實體 RESET（拉 RUN 腳） | 0 | 顯示選單 |
 | 軟重置（watchdog、`picotool reboot`） | ≠0 | **直接跳到 `0x10004000`**，不顯示選單、不重燒 |
-| 軟重置但開機時按住 B | ≠0 | 顯示選單（保險） |
 | 軟重置，且 `scratch[0]` 帶 `RETRO_MSG_SHOW_MENU` | ≠0 | 顯示選單（專題主動要求，見 §4.2） |
 
 **為什麼需要這個。** 有些專題用「重置晶片」來切換自己的狀態。infones 就是這樣：
@@ -354,7 +348,7 @@ BOOTSEL 按鈕才能重燒，機殼按不到那顆按鈕的話就等於磚了。
 它讀到的跟沒有載入器時一模一樣。
 
 **風險與逃生口。** 如果某個專題當機後被 watchdog 重置，就會被無限穿透回去，
-永遠看不到載入器選單。三條退路：拔電、按 RESET、或**開機時按住 B**。
+永遠看不到載入器選單。兩條退路：拔電、或按 RESET（兩者都讓 `reason` 歸 0）。
 
 ### 4.2 專題要求「重置後回選單」
 
@@ -377,7 +371,7 @@ watchdog_reboot(0, 0, 10);
 
 #### 副作用：`reason` 會帶進選單之後選的專題
 
-載入器是用「跳」的交棒，不重置晶片，所以 watchdog 重置後顯示選單（按住 B、或 `RETRO_MSG_SHOW_MENU`），`watchdog_hw->reason` 會一路帶給使用者接著選的專題。用 `watchdog_caused_reboot()` 判斷「我是不是剛自己重置」的專題會誤判 —— infones 就曾因此直接跑上次的遊戲，而不是顯示自己的選單。
+載入器是用「跳」的交棒，不重置晶片，所以 watchdog 重置後顯示選單（`RETRO_MSG_SHOW_MENU`），`watchdog_hw->reason` 會一路帶給使用者接著選的專題。用 `watchdog_caused_reboot()` 判斷「我是不是剛自己重置」的專題會誤判 —— infones 就曾因此直接跑上次的遊戲，而不是顯示自己的選單。
 
 處理方式：載入器**只要顯示選單，就把 `scratch[4]` 清成 0**；專題改用 pico-sdk 的 `watchdog_enable_caused_reboot()`（同時檢查 `reason` 與 `watchdog_enable()` 留在 `scratch[4]` 的魔術數字）。infones 已改。新專題若要靠 watchdog 重置切換狀態，也請用這個函式。成本：載入器再 +8 bytes。
 （B 在選單裡是「重新掃描」，開機時則是「強制顯示選單」。）
@@ -556,7 +550,6 @@ arduino-pico 的 linker script 是 build 期由 `simplesub.py` 從
 ### 尚未驗證
 
 - 按實體 RESET 是否確實回到載入器選單（理論上 RUN 腳是 power-on reset，`reason` 為 0）
-- 開機按住 B 強制顯示選單的保險
 - 燒錄中途失敗、UF2 損毀、SD 卡中途拔出等錯誤路徑
 - 多個 `.uf2` 時的捲動與長按重複
 - makecode arcade 還沒改造（infones / apple2 / doom 都已改造完成）
