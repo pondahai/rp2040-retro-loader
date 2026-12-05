@@ -77,6 +77,7 @@ add_executable(loader
     loader/thumb.c
     loader/coverflow.c
     loader/usbcmd.c
+    loader/battery.c
     common/launch.c
 )
 target_link_libraries(loader
@@ -84,6 +85,7 @@ target_link_libraries(loader
     hardware_spi
     hardware_flash
     hardware_sync
+    hardware_adc
 )
 configure_boot_image(loader)
 

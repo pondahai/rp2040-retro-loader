@@ -26,6 +26,7 @@
 #include "thumb.h"
 #include "coverflow.h"
 #include "usbcmd.h"
+#include "battery.h"
 
 /* ----------------------------------------------------------- 字串工具 */
 /*
@@ -166,6 +167,74 @@ static void on_progress(uint32_t done, uint32_t total)
     lcd_puts_line(LCD_ROWS - 2, line, C_BLACK, C_WHITE);
 }
 
+/* ---------------------------------------------------------------- 電量 */
+
+/*
+ * 右上角一個電池圖示,畫在背景牆上(封面帶從 y=72 才開始,不會互相蓋到)。
+ * 只在格數或 USB 狀態改變時重畫 —— 畫面是 blocking SPI,沒事不要送。
+ *   插 USB : 黃色滿格(此時讀不到電池電壓,見 battery.h)
+ *   1 格   : 紅色
+ *   0 格   : 紅框空格 + 左邊 "LOW BATTERY"
+ */
+#define BATT_X  288
+#define BATT_Y  4
+#define BATT_W  28
+#define BATT_H  16
+#define LOW_COL 23
+#define LOW_ROW 1
+#define LOW_TXT " LOW BATTERY "
+#define BATT_POLL_US 1000000u
+
+static int  batt_level = -1;
+static int  batt_shown = -2;    /* 畫面上目前的狀態 */
+static bool low_shown;
+
+/* 把一塊矩形還原成背景牆 */
+static void bg_restore(int x, int y, int w, int h)
+{
+    uint8_t line[LCD_W * 2];
+    for (int r = 0; r < h; r++) {
+        lcd_bg_scanline(y + r, line);
+        lcd_blit_begin(x, y + r, w, 1);
+        lcd_blit(line + x * 2, (size_t)w * 2);
+    }
+}
+
+/* force: 畫面剛被整個重畫過(背景牆蓋掉了圖示),不管狀態有沒有變都要畫 */
+static void battery_update(bool force)
+{
+    static uint32_t next_poll;
+    uint32_t now = timer_hw->timerawl;
+    if (!force && (int32_t)(now - next_poll) < 0) return;
+    next_poll = now + BATT_POLL_US;
+
+    bool usb = battery_on_usb();
+    /* USB 期間讀不到電池;拔掉後從 -1 重新起算,不沿用插電前的遲滯 */
+    batt_level = usb ? -1 : battery_level(battery_mv(), batt_level);
+
+    int state = usb ? 5 : batt_level;
+    if (state == batt_shown && !force) return;
+    batt_shown = state;
+
+    uint16_t c = usb ? C_YELLOW : batt_level <= 1 ? C_RED : C_BLACK;
+    uint16_t edge = usb ? C_BLACK : c;
+    int bars = usb ? 4 : batt_level;
+
+    lcd_fill_rect(BATT_X, BATT_Y, BATT_W, BATT_H, C_WHITE);
+    lcd_frame(BATT_X + 2, BATT_Y + 2, 22, 12, edge);
+    lcd_fill_rect(BATT_X + 24, BATT_Y + 5, 2, 6, edge);
+    for (int i = 0; i < bars; i++)
+        lcd_fill_rect(BATT_X + 4 + i * 5, BATT_Y + 4, 4, 8, c);
+
+    bool low = !usb && batt_level == 0;
+    if (low) {
+        lcd_puts(LOW_COL, LOW_ROW, LOW_TXT, C_WHITE, C_RED);
+    } else if (low_shown) {
+        bg_restore(LOW_COL * 8, LOW_ROW * 8, (int)(sizeof(LOW_TXT) - 1) * 8, 8);
+    }
+    low_shown = low;
+}
+
 /* ---------------------------------------------------------------- 流程 */
 
 /* 兩處掛掉的原因一樣,共用同一份字串 —— 詳細差異看 STATUS_ROW 那行 */
@@ -270,6 +339,8 @@ static void show_menu(void)
 {
     lcd_clear_bg();
     cf_draw(entries, entry_count, cursor);
+    low_shown = false;              /* 背景牆已經把舊的字蓋掉了 */
+    battery_update(true);
     usbcmd_start();
 }
 
@@ -321,6 +392,8 @@ static void cmd_launch(const char *name)
     sleep_ms(2000);
     lcd_clear_bg();
     cf_draw(entries, entry_count, cursor);
+    low_shown = false;
+    battery_update(true);
 }
 
 static void move_cursor(int delta)
@@ -378,6 +451,7 @@ int main(void)
      */
     watchdog_hw->scratch[4] = 0;
 
+    battery_init();
     lcd_init();
     lcd_clear_bg();
 
@@ -419,6 +493,7 @@ int main(void)
             cmd_launch(usbcmd_arg());
         }
 
+        battery_update(false);
         sleep_ms(16);
     }
 }

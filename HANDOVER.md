@@ -70,6 +70,7 @@ RP2040 掌機的開機載入器：冷開機進選單、從 SD 卡選一個 `.uf2
 | `loader/lcd.c` | ILI9341 文字模式 40×30，以及選單的背景牆（`lcd_bg_scanline()`） |
 | `loader/bgtile.h` | **生成的,不要手改**，背景牆的 1bpp logo 磁磚（64×32 = 256 bytes） |
 | `loader/board.h` | 腳位，**必須跟 infones 一致** |
+| `loader/battery.c/h` | 電量：GPIO29 讀 VSYS/3、GPIO24 判斷 USB、GPIO23 拉高降 ADC 雜訊；`battery_level()` 是純函式(含 ±50mV 遲滯)。選單右上角圖示在 `main.c` 的 `battery_update()`。電源路徑見 rp2040-retro-handheld `docs/HARDWARE.md` §3 |
 | `trampoline/trampoline.c` | 32 行，只做交棒 |
 | `app/memmap_app.ld` | **生成的，不要手改**，見 `tools/gen_app_ld.py` |
 | `tools/merge_uf2.py` | 跳板 + 本體 → 單一 UF2，並用 `0xFF` 補滿中間的空隙（`pad_gap()`，見 README §3.5 坑 3） |
