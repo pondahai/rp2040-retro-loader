@@ -22,7 +22,7 @@
 #define usb_hw_set   ((usb_hw_t *)hw_set_alias_untyped(usb_hw))
 #define usb_hw_clear ((usb_hw_t *)hw_clear_alias_untyped(usb_hw))
 
-#define PROTO_VER '2'   /* 2: output report 加長成 32 byte,新增 'L' */
+#define PROTO_VER '3'   /* 2: output report 加長成 32 byte,新增 'L';3: 新增 'B' */
 
 /* ------------------------------------------------------------ 描述元 */
 

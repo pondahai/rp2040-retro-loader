@@ -16,6 +16,7 @@
 #include "pico/stdlib.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/structs/timer.h"
+#include "pico/bootrom.h"
 #include "boot_map.h"
 #include "launch.h"
 #include "board.h"
@@ -491,6 +492,18 @@ int main(void)
             cmd_launch(sdmount_name);
         } else if (c == 'L') {
             cmd_launch(usbcmd_arg());
+        } else if (c == 'B') {
+            /*
+             * 電腦要更新載入器本身: 重開進 ROM 的 USB BOOTSEL。
+             * 先回覆、等主機收走,再把自己的 USB 拔掉 —— ROM 要用乾淨的控制器
+             * 重新列舉成 RPI-RP2。flash 不會被動,沒燒新檔的話按 RESET 就回來。
+             */
+            usbcmd_reply(FOURCC('B', 'O', 'O', 'T'));
+            sleep_ms(50);
+            usbcmd_stop();
+            lcd_puts_line(LCD_ROWS - 2, " USB BOOTSEL: waiting for new firmware",
+                          C_BLACK, C_YELLOW);
+            reset_usb_boot(0, 0);
         }
 
         battery_update(false);

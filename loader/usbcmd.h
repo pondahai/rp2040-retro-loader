@@ -9,8 +9,10 @@
  *   'M' mount   -> 找 SDMOUNT.UF2;找到回 "OK  " 並啟動,找不到回 "NONE"
  *   'L' launch  -> 參數是 SD 卡上的檔名(例如 "DOOM.UF2",不分大小寫,
  *                  可省略 .UF2);找到回 "OK  " 並燒錄執行,找不到回 "NONE"
+ *   'B' bootsel -> 回 "BOOT",然後重開進 USB BOOTSEL(RPI-RP2 磁碟)。
+ *                  用來更新載入器本身,不用再手按 BOOTSEL + RESET
  *
- * 協定版本 1 的 output report 只有 8 byte、沒有 'L'。
+ * 協定版本 1 的 output report 只有 8 byte、沒有 'L';版本 2 沒有 'B'。
  *
  * 為什麼手寫而不用 TinyUSB: 載入器只剩不到 4KB,TinyUSB 的 device core
  * 加 HID class 就超過了。這裡只做列舉 + 一個 interrupt IN 端點,指令走
