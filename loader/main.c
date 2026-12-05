@@ -439,7 +439,19 @@ int main(void)
         watchdog_hw->scratch[RETRO_MSG_SCRATCH] = 0;
     }
 
-    if (!want_menu && watchdog_hw->reason && app_present()) {
+    /*
+     * 只認「專題自己 watchdog_enable() 造成的重置」才穿透 —— 等同 pico-sdk 的
+     * watchdog_enable_caused_reboot():reason 非 0,而且 scratch[4] 是
+     * watchdog_enable() 寫的魔術數字。
+     *
+     * 只看 reason 不夠: BOOTSEL 拖入 UF2 後,ROM 也是用 watchdog 重開機的,
+     * 結果新燒的載入器一開機就穿透到上一個專題(實測: PicoApple2 用 1200 baud
+     * 進 BOOTSEL、拖入 loader.uf2,重開後跑的是 Apple2)。ROM 的 reset_usb_boot()
+     * 與 picotool reboot 會改寫 scratch[4],所以這些路徑現在都會顯示選單。
+     */
+#define WATCHDOG_ENABLE_MAGIC 0x6ab73121u   /* pico-sdk watchdog.c */
+    if (!want_menu && watchdog_hw->reason &&
+        watchdog_hw->scratch[4] == WATCHDOG_ENABLE_MAGIC && app_present()) {
         launch_app();
     }
 

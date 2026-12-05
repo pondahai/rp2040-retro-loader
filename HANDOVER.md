@@ -115,12 +115,12 @@ infones 的完整編譯指令記在它自己的 `software/infones/README.md`。
 picotool load -v -x <檔案>
 ```
 
-**② `picotool load -x` 與 `picotool reboot` 都是軟重置。**
-新版載入器會因此**直接穿透到 app**，看不到選單。要看選單就燒完不加 `-x`，
-然後**拔電冷開機**。
+**② `picotool load -x` 與 `picotool reboot` 都是軟重置**，但現在只有專題自己
+`watchdog_enable()` 造成的重置才會穿透（README §4.1），所以這兩者與 BOOTSEL 拖入
+UF2 之後都會回到選單。
 
-**③ 載入器沒有 USB**（stdio 為省空間關掉），所以 `picotool` 踢不動它。
-要進 BOOTSEL 只能 **開機時按住 SELECT**（逃生口，在 `main()` 最前面）。
+**③ 載入器沒有 stdio USB**，`picotool` 踢不動它。選單期間改用 USB 指令通道：
+`python tools/usbcmd.py bootsel` 重開進 BOOTSEL（協定 v3 的 `'B'`）。
 跑 infones 的時候倒是可以用 `picotool reboot -f -u`。
 
 **④ 讀 flash 內容是最有效的診斷。**

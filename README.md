@@ -331,8 +331,13 @@ python tools/merge_uf2.py build/trampoline.uf2 doom_fw.uf2 doom_wad.uf2 -o DOOM.
 |---|---|---|
 | 冷開機（上電） | 0 | 顯示選單 |
 | 按實體 RESET（拉 RUN 腳） | 0 | 顯示選單 |
-| 軟重置（watchdog、`picotool reboot`） | ≠0 | **直接跳到 `0x10004000`**，不顯示選單、不重燒 |
+| 專題自己 `watchdog_enable()` 造成的重置（`scratch[4]` = `0x6ab73121`） | ≠0 | **直接跳到 `0x10004000`**，不顯示選單、不重燒 |
+| 其他 watchdog 重置：BOOTSEL 拖入 UF2 後 ROM 重開、`picotool reboot`、`watchdog_reboot()` | ≠0 | 顯示選單 |
 | 軟重置，且 `scratch[0]` 帶 `RETRO_MSG_SHOW_MENU` | ≠0 | 顯示選單（專題主動要求，見 §4.2） |
+
+> 判斷式等同 pico-sdk 的 `watchdog_enable_caused_reboot()`。早期版本只看 `reason`，
+> 結果 BOOTSEL 拖入 `loader.uf2` 後（ROM 也是用 watchdog 重開機）會穿透到上一個專題
+> —— 實測從 PicoApple2 用 1200 baud 進 BOOTSEL、拖入載入器，重開後跑的是 Apple2。
 
 **為什麼需要這個。** 有些專題用「重置晶片」來切換自己的狀態。infones 就是這樣：
 它的選單選好遊戲後把 ROM 燒進 flash，然後 `watchdog_enable()` 重置，
